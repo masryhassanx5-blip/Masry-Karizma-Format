@@ -1,0 +1,43 @@
+name: Build Karizma installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - masry_karizma.py
+      - karizma.iss
+      - .github/workflows/karizma.yml
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          Get-ChildItem ff -Recurse -Include ffmpeg.exe | Copy-Item -Destination .
+
+      - name: Install tools
+        shell: pwsh
+        run: |
+          pip install pyinstaller
+          choco install innosetup -y --no-progress
+
+      - name: Build app and installer
+        shell: cmd
+        run: |
+          pyinstaller --noconfirm --noconsole --onedir --name MasryKarizmaFormat --add-binary "ffmpeg.exe;." masry_karizma.py
+          "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" karizma.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MasryKarizmaFormat_Setup
+          path: installer_output/MasryKarizmaFormat_Setup.exe
